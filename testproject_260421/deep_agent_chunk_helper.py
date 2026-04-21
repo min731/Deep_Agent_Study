@@ -2,6 +2,7 @@ import json
 
 from typing import Any
 from typing import Dict
+from typing import List
 from typing import Tuple
 
 class DeepAgentChunkHelper:
@@ -140,3 +141,45 @@ class DeepAgentChunkHelper:
         else:
             result_dictionary["data"] = str(data_tuple)
         return result_dictionary
+
+    @staticmethod
+    def deserialize_chunk(serialized_str : str) -> Dict[str, Any]:
+        """
+        serialize_chunk 포맷
+          - messages : [namespace_list, "messages", [message_dict, metadata_dict]]
+          - updates  : [namespace_list, "updates",  [update_dict]]
+          - 기타     : {"namespace": [...], "stream_type": ..., "data": ...}  (dict 포맷)
+        """
+        serialized_str = serialized_str.strip()
+        try:
+            serialized_parsed = json.loads(serialized_str)
+        except json.JSONDecodeError as e:
+            raise ValueError(f"JSON 파싱 실패: {e}\n원본 라인: {serialized_str[:200]}")
+
+        # ── list 포맷 : [namespace_list, stream_type, data_list]
+        if isinstance(serialized_parsed, list):
+            if len(serialized_parsed) != 3:
+                raise ValueError(f"list 포맷은 요소가 3개여야 합니다. 실제: {len(serialized_parsed)}")
+
+            namespace_list, stream_type, data_list = serialized_parsed
+
+            if stream_type == "messages":
+                if not isinstance(data_list, list) or len(data_list) != 2:
+                    raise ValueError(f"messages 청크의 data_list 포맷이 잘못되었습니다: {data_list}")
+                message_dict, metadata_dict = data_list
+                return {"namespace" : namespace_list, "stream_type" : stream_type, "message" : message_dict, "metadata" : metadata_dict}
+
+            elif stream_type == "updates":
+                if not isinstance(data_list, list) or len(data_list) != 1:
+                    raise ValueError(f"updates 청크의 data_list 포맷이 잘못되었습니다: {data_list}")
+                return {"namespace" : namespace_list, "stream_type" : stream_type, "data" : data_list[0]}
+
+            else:
+                return {"namespace" : namespace_list, "stream_type" : stream_type, "data" : data_list}
+
+        # ── dict 포맷
+        elif isinstance(serialized_parsed, dict):
+            namespace   = serialized_parsed.get("namespace",   [])
+            stream_type = serialized_parsed.get("stream_type", "unknown")
+            data        = serialized_parsed.get("data",        None)
+            return {"namespace" : namespace, "stream_type" : stream_type, "data" : data}
