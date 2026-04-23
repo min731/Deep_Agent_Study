@@ -134,9 +134,16 @@ async def main():
     async for chunk_tuple in deep_agent.astream(message_list, config = configurable_dictionary, stream_mode = stream_mode_list, subgraphs = True, version = "v2"):
         if not isinstance(chunk_tuple, tuple) or len(chunk_tuple) != 3:
             continue
+
+        # 1) serialize → 파일 저장
+        serialized = DeepAgentChunkHelper.serialize_chunk(chunk_tuple)
         with open(output_file_path, "a", encoding = "utf-8") as f:
-            f.write(DeepAgentChunkHelper.serialize_chunk(chunk_tuple) + "\n")
+            f.write(serialized + "\n")
             f.write("-" * 50 + "\n")
+
+        # 2) deserialize → print
+        deserialized_chunk = DeepAgentChunkHelper.deserialize_chunk(serialized)
+        print(deserialized_chunk)
 
 if __name__ == "__main__":
     asyncio.run(main())
